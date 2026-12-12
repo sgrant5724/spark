@@ -31,7 +31,8 @@ reads each by its own label and never takes one for the other.
 One project of its own (not an environment of production's project, which would copy production's variables):
 
 1. A PostgreSQL database.
-2. A service from the GitHub repo `sgrant5724/spark`, branch `test`. Railway finds the `Dockerfile` and needs no build
+2. An empty service named `publisher-test`, then connected to the GitHub repo `sgrant5724/spark`, branch `test`
+   (an empty one first, so nothing builds before the settings are in). Railway finds the `Dockerfile` and needs no build
    or start command.
 3. A volume on that service, mounted at `/data`. Without it, pictures and videos vanish at every deploy.
 4. Its variables:
@@ -47,8 +48,9 @@ One project of its own (not an environment of production's project, which would 
    | `APP_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` |
    | `STORAGE_BACKEND` | `local` |
    | `STORAGE_LOCAL_DIR` | `/data/uploads` |
+   | `PORT` | `8080` |
 
-5. A public domain.
+5. A public domain (port 8080). Generate it before the first deploy, so `APP_URL` has an address.
 
 The values live in `.env.test-copy.local` on the owner's computer (git-ignored).
 
