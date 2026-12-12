@@ -1,0 +1,10 @@
+# What never goes into the image (Dockerfile).
+.git
+node_modules
+.next
+.data
+.env*
+!.env.example
+*.local.md
+reports
+tsconfig.tsbuildinfo

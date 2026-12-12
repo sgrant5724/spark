@@ -5,6 +5,7 @@
 // created post so we can report what WordPress actually stored.
 
 import { decodeEntities } from "@/lib/html-safety";
+import { refuseOnTestCopy } from "@/lib/test-copy";
 
 export type WpCredentials = { baseUrl: string; username: string; appPassword: string };
 
@@ -14,6 +15,12 @@ function authHeader(c: WpCredentials): string {
 
 function api(c: WpCredentials, path: string): string {
   return c.baseUrl.replace(/\/+$/, "") + "/wp-json/wp/v2" + path;
+}
+
+/** Every request that changes a site goes through here: the test copy of Publisher refuses them all. */
+async function wpWrite(url: string, init: RequestInit): Promise<Response> {
+  refuseOnTestCopy("nothing was written to the website");
+  return fetch(url, init);
 }
 
 /** Verify credentials by fetching the authenticated user. */
@@ -55,7 +62,7 @@ export async function wpCreatePost(
   c: WpCredentials,
   input: WpPublishInput,
 ): Promise<{ id: number; link: string }> {
-  const res = await fetch(api(c, "/posts"), {
+  const res = await wpWrite(api(c, "/posts"), {
     method: "POST",
     headers: { Authorization: authHeader(c), "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -95,7 +102,7 @@ export async function wpUpdatePostMeta(
   meta: Record<string, string>,
 ): Promise<{ ok: boolean; detail?: string }> {
   try {
-    const res = await fetch(api(c, `/posts/${id}`), {
+    const res = await wpWrite(api(c, `/posts/${id}`), {
       method: "POST",
       headers: { Authorization: authHeader(c), "Content-Type": "application/json" },
       body: JSON.stringify({ meta }),
@@ -124,7 +131,7 @@ export async function wpUpdatePost(
   id: number,
   input: Pick<WpPublishInput, "title" | "content" | "excerpt" | "meta" | "categories" | "tags" | "featuredMedia">,
 ): Promise<{ id: number; link: string }> {
-  const res = await fetch(api(c, `/posts/${id}`), {
+  const res = await wpWrite(api(c, `/posts/${id}`), {
     method: "POST",
     headers: { Authorization: authHeader(c), "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -188,7 +195,7 @@ export async function wpFindRecentPostBySlug(
  * now says: its status and public link, read back rather than assumed (ART-10).
  */
 export async function wpSetPostStatus(c: WpCredentials, id: number, status: "publish" | "draft"): Promise<{ status: string; link: string }> {
-  const res = await fetch(api(c, `/posts/${id}`), {
+  const res = await wpWrite(api(c, `/posts/${id}`), {
     method: "POST",
     headers: { Authorization: authHeader(c), "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
@@ -312,7 +319,7 @@ export async function wpResolveTerms(
           continue;
         }
       }
-      const createRes = await fetch(api(c, `/${taxonomy}`), {
+      const createRes = await wpWrite(api(c, `/${taxonomy}`), {
         method: "POST",
         headers: { Authorization: authHeader(c), "Content-Type": "application/json" },
         body: JSON.stringify({ name: clean }),
@@ -447,7 +454,7 @@ export async function wpUploadMediaBytes(
     // Uint8Array view (it may sit over a SharedArrayBuffer).
     const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
-    const res = await fetch(api(c, "/media"), {
+    const res = await wpWrite(api(c, "/media"), {
       method: "POST",
       headers: {
         Authorization: authHeader(c),
@@ -465,7 +472,7 @@ export async function wpUploadMediaBytes(
     const media = (await res.json()) as { id: number; source_url: string };
 
     if (altText?.trim()) {
-      await fetch(api(c, `/media/${media.id}`), {
+      await wpWrite(api(c, `/media/${media.id}`), {
         method: "POST",
         headers: { Authorization: authHeader(c), "Content-Type": "application/json" },
         body: JSON.stringify({ alt_text: altText.trim().slice(0, 200) }),

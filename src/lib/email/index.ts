@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { env } from "@/lib/env";
 import { getSmtpConfig } from "./config";
 import { PRODUCT } from "@/lib/product";
+import { isTestCopy } from "@/lib/test-copy";
 
 // Email interface. Used for invitations, verifications, password resets,
 // and Agent Mode completion notices.
@@ -116,6 +117,8 @@ async function buildSmtpTransport(workspaceId?: string) {
 export function emailFor(workspaceId?: string): EmailProvider {
   return {
     async send(message) {
+      // The test copy emails nobody, whatever is connected. `mocked` makes the pages say so.
+      if (isTestCopy()) return mock.send(message);
       // 1) Unipile-connected mailbox (preferred; HTTPS, not blocked).
       {
         try {
@@ -204,6 +207,7 @@ export async function sendTestEmail(opts: {
   host: string; port: number; secure: boolean; user: string; pass: string;
   fromName: string; fromEmail: string; to: string;
 }): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
+  if (isTestCopy()) return { ok: false, error: "This is the test copy of Publisher, so no email was sent." };
   try {
     const transport = nodemailer.createTransport({
       host: opts.host,

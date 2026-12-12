@@ -22,6 +22,8 @@
     "eval:social-send": "tsx scripts/social-send-eval.mts",
     "eval:openrouter": "tsx scripts/openrouter-eval.mts",
     "push": "tsx scripts/push.mts",
+    "push:test": "tsx scripts/push.mts --test",
+    "eval:test-copy": "tsx scripts/test-copy-eval.mts",
     "prebuild": "tsx scripts/check-routes.mts && tsx scripts/check-guide-anchors.mts && tsx scripts/check-css-vars.mts && tsx scripts/check-type-colors.mts && tsx scripts/check-contrast.mts && tsx scripts/check-help-copy.mts && tsx scripts/check-retired-names.mts && tsx scripts/check-model-callers.mts && tsx scripts/check-jsx-spaces.mts",
     "postbuild": "tsx scripts/check-bundle.mts",
     "check:bundle": "tsx scripts/check-bundle.mts",

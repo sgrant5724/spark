@@ -4,6 +4,7 @@ import "./globals.css";
 import { getContentSize, getTheme } from "@/app/actions/theme";
 import { SIZE_ZOOM } from "@/lib/ui-size";
 import { PRODUCT, PRODUCT_TAGLINE } from "@/lib/product";
+import { isTestCopy, TEST_COPY_TITLE } from "@/lib/test-copy";
 
 // The app's one face (2026-11-03, the owner's call): a geometric sans for text,
 // headings, labels and numbers. Plex Mono is kept for code only — see the
@@ -21,8 +22,10 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: PRODUCT,
+  // The test copy says so in the tab, and stays out of search engines (lib/test-copy.ts).
+  title: isTestCopy() ? `${TEST_COPY_TITLE} · ${PRODUCT}` : PRODUCT,
   description: PRODUCT_TAGLINE,
+  ...(isTestCopy() ? { robots: { index: false, follow: false } } : {}),
   // Drives the iOS Home Screen label + standalone (fullscreen) display when
   // someone uses Safari → Share → Add to Home Screen. The actual icon comes
   // from src/app/apple-icon.tsx.

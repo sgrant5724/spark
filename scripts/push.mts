@@ -12,6 +12,13 @@
  *   npm run push -- --max-wait=30   minutes to wait for a running deploy (default 20)
  *   npm run push -- --no-wait       don't wait (a deploy you know is stuck); the fast-forward check still runs
  *
+ * The test copy (2026-12-12, the owner's "Yes, set it up"; docs/TEST-COPY.md):
+ *   npm run push:test               put the current commit on the deploy repo's `test` branch, which the test
+ *                                   copy builds from, and watch it. Any branch may be checked out; main on
+ *                                   either remote is never touched, so production isn't either.
+ * Both installs report on the SAME commit, so each is read by its own label (`isTestContext`): a commit
+ * already tested would otherwise read as deployed to production the moment it was pushed there.
+ *
  * How it knows a deploy is running: Railway's commit status on the deploy repo reads "pending" while it
  * deploys and "success" or "failure" when it ends (afterwards GitHub shows only the final one). A head that is
  * pending, or has no status yet, and was pushed less than MAX_BUILD_MS ago (GitHub's activity API gives the
@@ -33,6 +40,17 @@ export const MAX_BUILD_MS = 15 * 60_000;
 /** How long after a deploy's final status the next push waits. */
 export const SETTLE_MS = 60_000;
 const POLL_MS = 15_000;
+/** The deploy repo's branch the test copy builds from. */
+const TEST_BRANCH = "test";
+/** No word from Railway on the test branch after this long means nothing is building it. */
+const TEST_SILENCE_MS = 6 * 60_000;
+
+/**
+ * Railway labels a commit status "<project> - <service>". This is production's; any other label is the test copy's,
+ * whatever its project was named. A renamed production would read as silence, never as somebody else's success.
+ */
+export const PRODUCTION_CONTEXT = "resilient-integrity - @spark/web";
+export const isTestContext = (context: string) => context !== PRODUCTION_CONTEXT;
 
 /** Railway's last word on a commit, or null while nothing has been posted. */
 export type DeployStatus = { state: string; at: Date; description: string; url: string | null } | null;
@@ -100,12 +118,13 @@ function deploySlug(): string {
   return `${m[1]}/${m[2]}`;
 }
 
-function readStatus(slug: string, sha: string): DeployStatus {
+function readStatus(slug: string, sha: string, test = false): DeployStatus {
   const body = ghJson(`repos/${slug}/commits/${sha}/status`) as {
-    statuses: { state: string; updated_at: string; description: string | null; target_url: string | null }[];
+    statuses: { context: string; state: string; updated_at: string; description: string | null; target_url: string | null }[];
   };
-  if (!body.statuses.length) return null;
-  const latest = [...body.statuses].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+  const ours = body.statuses.filter((s) => isTestContext(s.context) === test);
+  if (!ours.length) return null;
+  const latest = ours.sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
   return { state: latest.state, at: new Date(latest.updated_at), description: latest.description ?? "", url: latest.target_url };
 }
 
@@ -119,8 +138,56 @@ function readPushedAt(slug: string, sha: string): Date | null {
   }
 }
 
+/** The current commit to the test copy's branch, replacing whatever was being tested. Never main. */
+async function pushTest(args: string[]) {
+  const unknown = args.filter((a) => !/^--(test|dry-run|no-watch)$/.test(a));
+  if (unknown.length) {
+    console.error(`Unknown option ${unknown.join(" ")}. With --test: --dry-run --no-watch`);
+    process.exit(1);
+  }
+  process.chdir(git("rev-parse", "--show-toplevel"));
+  const slug = deploySlug();
+  const sha = git("rev-parse", "HEAD");
+  const short = sha.slice(0, 7);
+  if (git("status", "--porcelain", "--untracked-files=no")) say("Uncommitted changes are NOT in this push; it sends the last commit.");
+  if (args.includes("--dry-run")) {
+    say(`Would put ${short} (${git("log", "-1", "--format=%s")}) on ${slug}'s ${TEST_BRANCH} branch.`);
+    return;
+  }
+  const r = spawnSync("git", ["push", "--force", "deploy", `HEAD:refs/heads/${TEST_BRANCH}`], { stdio: "inherit" });
+  if (r.status !== 0) process.exit(1);
+  say(`${short} is on ${slug}'s ${TEST_BRANCH} branch. Production is untouched.`);
+  if (args.includes("--no-watch")) return;
+  const pushedAt = Date.now();
+  while (Date.now() - pushedAt < MAX_BUILD_MS + 5 * 60_000) {
+    await sleep(20_000);
+    let status: DeployStatus = null;
+    try {
+      status = readStatus(slug, sha, true);
+    } catch {
+      continue;
+    }
+    if (!status && Date.now() - pushedAt > TEST_SILENCE_MS) {
+      console.error(`Railway has said nothing about ${short} for ${ago(TEST_SILENCE_MS)}: is the test copy's service set to the ${TEST_BRANCH} branch? (docs/TEST-COPY.md)`);
+      process.exit(3);
+    }
+    if (status && status.state !== "pending") {
+      const line = `${short} on the test copy: ${status.description || status.state}`;
+      if (status.state === "success") {
+        say(line);
+        return;
+      }
+      console.error(`${line}\n${status.url ?? ""}`);
+      process.exit(2);
+    }
+  }
+  console.error(`No final status for ${short} on the test copy after ${ago(Date.now() - pushedAt)}. Check Railway.`);
+  process.exit(3);
+}
+
 async function main() {
   const args = process.argv.slice(2);
+  if (args.includes("--test")) return pushTest(args);
   const known = /^--(dry-run|no-watch|no-wait|max-wait=\d+)$/;
   const unknown = args.filter((a) => !known.test(a));
   if (unknown.length) {

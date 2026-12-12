@@ -19,6 +19,8 @@
  * `YOUTUBE_UPLOAD_BASE_URL` points the calls at a stand-in for tests.
  */
 
+import { isTestCopy, refuseOnTestCopy } from "@/lib/test-copy";
+
 export const YT_UPLOAD = (process.env.YOUTUBE_UPLOAD_BASE_URL || "https://www.googleapis.com/upload/youtube/v3").replace(/\/+$/, "");
 export const YT_CHUNK = 8 * 1024 * 1024; // a multiple of 256 KiB
 export const YT_MAX_BYTES = 4 * 1024 * 1024 * 1024; // what this app will move in one upload
@@ -80,6 +82,7 @@ function failure(status: number, body: string): Error {
 
 /** Start an upload; returns YouTube's session address. */
 export async function beginYoutubeUpload(token: string, meta: UploadMeta, size: number, contentType: string): Promise<string> {
+  refuseOnTestCopy("nothing was uploaded to YouTube");
   const res = await fetch(`${YT_UPLOAD}/videos?uploadType=resumable&part=snippet,status`, {
     method: "POST",
     headers: {
@@ -115,6 +118,7 @@ async function reply(res: Response, total: number): Promise<PieceReply> {
 }
 
 async function put(session: string, token: string, headers: Record<string, string>, body: Uint8Array | undefined, total: number, timeoutMs: number) {
+  refuseOnTestCopy("nothing was uploaded to YouTube");
   let res: Response;
   try {
     res = await fetch(session, {
@@ -141,6 +145,7 @@ export function youtubeUploadStatus(session: string, token: string, total: numbe
 
 /** Set a custom thumbnail. A refusal (an unverified channel can't) comes back as a note, not an error. */
 export async function setYoutubeThumbnail(token: string, videoId: string, bytes: Uint8Array, contentType: string): Promise<{ ok: boolean; note: string }> {
+  if (isTestCopy()) return { ok: false, note: "This is the test copy of Publisher, so no thumbnail was set on YouTube." };
   if (bytes.byteLength > YT_THUMB_MAX) return { ok: false, note: "The thumbnail is over YouTube's 2 MB limit, so it wasn't set." };
   try {
     const res = await fetch(`${YT_UPLOAD}/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`, {

@@ -15,6 +15,7 @@ import {
   type ZernioPostTargetSpec,
 } from "@/lib/zernio";
 import { MAY_HAVE_POSTED } from "@/lib/social/unknown-outcome";
+import { refuseOnTestCopy } from "@/lib/test-copy";
 import {
   LEGACY_IN_FLIGHT_PREFIX,
   LEGACY_SETTLED_REASONS,
@@ -263,6 +264,7 @@ export async function publishSocialPost(postId: string, opts: { claimed?: boolea
   // Legs refused before sending, with the reason each would have failed for.
   const refused = new Map<string, string>();
   try {
+    refuseOnTestCopy("nothing was sent to any network");
     if (!(await zernioConfigured(post.workspaceId))) throw new Error("Zernio is not configured");
 
     const upload = makeUploader(post.workspaceId, await watermarkerFor(post.workspaceId, normaliseWatermark(post.watermark)));

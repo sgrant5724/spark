@@ -5736,3 +5736,25 @@ no reason. Nothing ever compared the plugin chosen with the plugin on the site.
 - **Once per export**: `SocialPost.externalId` (`@@unique([workspaceId, externalId])`, migration
   `20261211230000_social_post_external_id`); a repeat send, or two at once, answers with the post already made.
 - **Media**: the video is stored with the workspace as owner and measured (`probeVideo`) like any Media video.
+
+## ⚠ Nothing leaves the test copy (2026-12-12, the owner's "Yes, set it up")
+
+- **What it is**: a second install with its own database, disk, secrets and made-up company, built from the deploy
+  repo's `test` branch (`npm run push:test`). Setup and daily use: `docs/TEST-COPY.md`.
+- **The switch**: `PUBLISHER_TEST_COPY` (`isTestCopy`, `lib/test-copy.ts`; any value but empty/0/false/no/off is on, so
+  a typo never opens the door). ⚠ Production must never set it: every send, publish, upload and email would stop.
+- **Where it holds**: in the function each way out goes through, not in the buttons — `zernioFetch` and
+  `unipileFetch` for anything but GET/HEAD, `wpWrite` (every WordPress POST), the YouTube upload's start, pieces and
+  thumbnail, `emailFor().send` (pretend, marked `mocked`) and `sendTestEmail`. `publishSocialPost` refuses before it
+  asks for a key, so the reason is the same with or without one. A real key pasted there therefore still posts nothing.
+- ⚠ **A new way out joins it in the same commit**: call `refuseOnTestCopy`, add it to `senders` in
+  `scripts/test-copy-eval.mts`. The eval runs each real sender with the switch on (nothing may reach `fetch`, and the
+  answer says why) and off (it must). A refusal is never reported as success.
+- **What it doesn't stop**: AI, search and storage calls, which need a key somebody pastes there and cost real money.
+- **Said on every page**: `TestCopyBand` (a state band, under the header and on the sign-in card), "TEST COPY ·" in
+  the tab title, `noindex`. Nothing of it is drawn on production.
+- **Two deploys, one commit**: Railway labels each status "<project> - <service>"; `scripts/push.mts` takes only
+  production's label (`PRODUCTION_CONTEXT`) as production's answer. Renaming that project or service on Railway means
+  changing it there, or a push waits for a status that never comes.
+- **The `Dockerfile`** repeats railway.json's steps; change both until production builds from it (Railway ignores
+  `railway.json` from 1 January 2027).

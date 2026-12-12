@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { redirect } from "next/navigation";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ValidatedInput } from "@/components/ValidatedInput";
+import { TestCopyBand } from "@/components/TestCopyBand";
 import { PRODUCT } from "@/lib/product";
 import { trialPolicy, TRIAL_DEFAULTS } from "@/lib/trial-policy";
 
@@ -111,6 +112,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <div className="flex-1 grid place-items-center p-6">
       <div className="card w-full max-w-md">
+        <TestCopyBand card />
         <h1 className="font-mono font-bold text-xl mb-1">Sign in</h1>
         <p className="text-sm text-[var(--mute)] mb-5">to {PRODUCT}</p>
         {error === "use_google" ? <p className="text-sm text-[var(--brand-on)] mb-3">Your company signs in with Google — use Continue with Google below.</p>

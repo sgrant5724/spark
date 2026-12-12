@@ -1,4 +1,5 @@
 import { getSetting } from "@/lib/settings";
+import { refuseOnTestCopy, writes } from "@/lib/test-copy";
 
 /**
  * Unipile client — EMAIL ONLY since 2026-07-26.
@@ -59,6 +60,7 @@ function requireConfig(cfg: UnipileConfig | null): UnipileConfig {
 
 async function unipileFetch(path: string, init: RequestInit & { cfg?: UnipileConfig } = {}): Promise<Response> {
   const cfg = requireConfig(init.cfg ?? (await getUnipileConfig()));
+  if (writes(init.method)) refuseOnTestCopy("nothing was sent to the mail service");
   const headers = new Headers(init.headers);
   headers.set("X-API-KEY", cfg.apiKey);
   headers.set("accept", "application/json");

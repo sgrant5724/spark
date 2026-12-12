@@ -45,6 +45,7 @@ import { holdSentence, trialState, workspaceHold } from "@/lib/workspace-hold";
 import { trialPolicy } from "@/lib/trial-policy";
 import { formatZonedMoment } from "@/lib/zoned-dates";
 import { SUPPORT_MEMBERSHIP_ID, activeSupportView } from "@/lib/support-view";
+import { TestCopyBand } from "@/components/TestCopyBand";
 import { endSupportViewAction } from "@/app/actions/platform-workspaces";
 
 
@@ -386,6 +387,9 @@ html[data-theme="dark"] .ws-brand {
             />
           </div>
         </header>
+
+        {/* A state, like the pause below: which install this is. Nothing on production. */}
+        <TestCopyBand />
 
         {/* The pause, on every page (E-ENG-14): the pill said "Paused" in grey type
             at one width; a person working elsewhere in the app couldn't tell. */}

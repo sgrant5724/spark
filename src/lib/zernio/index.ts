@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getSetting } from "@/lib/settings";
+import { refuseOnTestCopy, writes } from "@/lib/test-copy";
 
 /**
  * Zernio client — social publishing, account connection and analytics.
@@ -67,6 +68,8 @@ async function zernioFetch(path: string, init: FetchInit = {}): Promise<Response
       0,
     );
   }
+  // Posts, replies, deletes and media all pass here; the test copy only reads.
+  if (writes(init.method)) refuseOnTestCopy("nothing was sent to Zernio or any network");
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${cfg.apiKey}`);
   headers.set("Accept", "application/json");

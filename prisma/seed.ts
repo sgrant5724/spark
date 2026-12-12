@@ -332,6 +332,16 @@ async function main() {
   // Mock market data — fabricated subscriber/view figures. Opt-in only; see
   // seedDemoContent().
   if (seedDemoContent()) await timed("demo market data", seedIntel);
+  // The test copy of Publisher only (lib/test-copy.ts): the made-up company. Loaded on use, so
+  // production never reads it, and after this client lets go of its connection.
+  const { isTestCopy } = await import("../src/lib/test-copy");
+  if (isTestCopy()) {
+    await db.$disconnect();
+    await timed("test copy", async () => {
+      const { seedTestCopy } = await import("./seed-test-copy");
+      console.log(`[seed] test copy: ${await seedTestCopy()}`);
+    });
+  }
   clearInterval(stillRunning);
   console.log(`[seed] done in ${secs(Date.now() - seedStarted)} s — ${seedPhases.join(", ")}${upSuffix()}`);
   const adminEmail = (process.env.BOOTSTRAP_ADMIN_EMAIL ?? "you@example.com").toLowerCase();
